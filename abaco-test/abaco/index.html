@@ -1591,7 +1591,8 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
 
-  </style>
+  .material-sprite{width:32px;height:32px;flex:0 0 32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #ffffff25;border-radius:4px;background:#0003;vertical-align:middle;margin-right:8px}.material-sprite img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}.delivery-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0}.delivery-controls label,.delivery-check{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:.85rem}.participant-result.delivered{opacity:.6}.participant-result[hidden]{display:none!important}.delivery-check{margin:8px 0 12px}.sprite-item-name{display:inline-flex;align-items:center;min-width:0;flex-wrap:wrap}.product-info{align-items:center}
+</style>
  </head>
  <body>
    <div class="container">
@@ -1659,7 +1660,7 @@
  
            <div class="card results-card">
              <h2>Distribuzione</h2>
-             <div id="distribution-results"></div>
+             <div class="delivery-controls"><label><input type="checkbox" id="hide-delivered"> Nascondi divisioni consegnate</label><span id="delivery-count" aria-live="polite"></span><button type="button" class="list-btn" id="reset-deliveries">Azzera consegne</button><button type="button" class="list-btn" id="reset-all">Azzera quantità</button></div><div id="distribution-results"></div>
            </div>
          </div>
 
@@ -1711,6 +1712,109 @@
    <script>
     const STORAGE_KEY = 'sevcon_abaco_test_state';
     const PRESETS_KEY = 'sevcon_abaco_presets_v1';
+    let defaultProducts = [];
+     let products = [];
+    let stateCache = null;
+     const distributionResults = document.getElementById("distribution-results");
+     const participantsInput = document.getElementById("participants");
+    const pricesEditorContainer = document.getElementById('prices-editor');
+    const pricesCard = document.getElementById('prices-card');
+ 
+    function caricaDati() {
+      const datiSalvati = localStorage.getItem(STORAGE_KEY);
+      if (!datiSalvati) return;
+
+      try {
+        stateCache = JSON.parse(datiSalvati);
+      } catch (e) {
+        console.error('Errore nel caricamento dati abaco:', e);
+        stateCache = null;
+      }
+    }
+
+    function salvaDati() {
+      const quantities = {};
+      const customPrices = {};
+
+      products.forEach(p => {
+        if (p.qty > 0) {
+          quantities[p.name] = p.qty;
+        }
+        if (typeof p.basePrice === 'number' && p.price !== p.basePrice) {
+          customPrices[p.name] = p.price;
+        }
+      });
+
+      const stato = {
+        participants: parseInt(participantsInput.value, 10) || 1,
+        unifiedView: document.getElementById('unified-view-toggle').checked,
+        distributionMode: document.getElementById('distribution-mode').value,
+        quantities,
+        customPrices
+      };
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stato));
+    }
+
+    function applicaStatoSalvatoAiProdotti() {
+      if (!stateCache || !Array.isArray(products)) return;
+
+      const quantities = stateCache.quantities || {};
+      const customPrices = stateCache.customPrices || {};
+
+      products = products.map(product => {
+        const savedQty = quantities[product.name];
+        const savedPrice = customPrices[product.name];
+        const parsedQty = Number.isFinite(savedQty) ? savedQty : parseInt(savedQty, 10);
+        const parsedPrice = Number.isFinite(savedPrice) ? savedPrice : parseFloat(savedPrice);
+
+        return {
+          ...product,
+          qty: Number.isFinite(parsedQty) ? parsedQty : 0,
+          price: Number.isFinite(parsedPrice) ? parsedPrice : product.price
+        };
+      });
+
+      if (Number.isFinite(stateCache.participants) || !Number.isNaN(parseInt(stateCache.participants, 10))) {
+        participantsInput.value = Number.isFinite(stateCache.participants)
+          ? stateCache.participants
+          : parseInt(stateCache.participants, 10);
+      }
+
+      if (typeof stateCache.unifiedView === 'boolean') {
+        document.getElementById('unified-view-toggle').checked = stateCache.unifiedView;
+      }
+      if (stateCache.distributionMode === 'random' || stateCache.distributionMode === 'balanced') {
+        document.getElementById('distribution-mode').value = stateCache.distributionMode;
+      }
+    }
+
+    const DELIVERY_KEY='sevcon_abaco_delivery_v1';
+    let distributionCache=null;
+    try { distributionCache=JSON.parse(localStorage.getItem(DELIVERY_KEY)||'null'); } catch(e) {}
+    const hideDelivered=document.getElementById('hide-delivered');
+    hideDelivered.checked=localStorage.getItem(DELIVERY_KEY+'_hide')==='true';
+    function persistDelivery(){try{localStorage.setItem(DELIVERY_KEY,JSON.stringify(distributionCache));}catch(e){console.warn(e);}}
+    function refreshDeliveryVisibility(){
+      const done=distributionCache?.done||[];
+      document.getElementById('delivery-count').textContent=done.length?done.filter(Boolean).length+'/'+done.length+' consegnati':'';
+      distributionResults.querySelectorAll('[data-delivery-index]').forEach(card=>{const checked=!!done[Number(card.dataset.deliveryIndex)];card.hidden=hideDelivered.checked&&checked;card.classList.toggle('delivered',checked);card.querySelector('input').checked=checked;});
+    }
+    function addDeliveryCheck(card,i){
+      card.dataset.deliveryIndex=i;
+      const label=document.createElement('label');label.className='delivery-check';
+      const input=document.createElement('input');input.type='checkbox';input.checked=!!distributionCache.done[i];
+      input.addEventListener('change',()=>{distributionCache.done[i]=input.checked;persistDelivery();refreshDeliveryVisibility();});
+      label.append(input,document.createTextNode('Consegnato'));card.append(label);
+    }
+    function createMaterialSprite(product){
+      const slot=document.createElement('span');slot.className='material-sprite';slot.setAttribute('aria-hidden','true');
+      if(product?.sprite){const img=document.createElement('img');img.alt='';img.loading='lazy';img.onerror=()=>img.remove();img.src=product.sprite;slot.append(img);}
+      return slot;
+    }
+    hideDelivered.addEventListener('change',()=>{localStorage.setItem(DELIVERY_KEY+'_hide',String(hideDelivered.checked));refreshDeliveryVisibility();});
+    document.getElementById('reset-deliveries').addEventListener('click',()=>{if(distributionCache){distributionCache.done.fill(false);persistDelivery();refreshDeliveryVisibility();}});
+    document.getElementById('reset-all').addEventListener('click',()=>{if(!confirm('Azzerare tutte le quantità e le consegne? I prezzi personalizzati e i preset saranno mantenuti.'))return;products.forEach(p=>p.qty=0);distributionCache=null;persistDelivery();renderMain();salvaDati();});
     function readAbacoPresets() {
       try {
         const saved = JSON.parse(localStorage.getItem(PRESETS_KEY) || '{}');
@@ -1799,6 +1903,7 @@
       participantsInput.value = Number.isFinite(participantCount) ? Math.max(1, Math.min(100, Math.floor(participantCount))) : 1;
       document.getElementById('unified-view-toggle').checked = preset.unifiedView !== false;
       document.getElementById('distribution-mode').value = preset.distributionMode === 'random' ? 'random' : 'balanced';
+      distributionCache=null;persistDelivery();
       renderMain();
       salvaDati();
       feedback.textContent = 'Preset caricato.';
@@ -2236,6 +2341,7 @@
        productDetails.appendChild(name);
        productDetails.appendChild(price);
        
+       productInfo.appendChild(createMaterialSprite(p));
        productInfo.appendChild(productDetails);
 
        const quantityContainer = document.createElement("div");
@@ -2300,6 +2406,7 @@
        const unifiedView = document.getElementById('unified-view-toggle').checked;
        
        if (activeItems.length === 0) {
+         distributionCache=null;persistDelivery();document.getElementById('delivery-count').textContent='';
          distributionResults.innerHTML = '<div class="empty-state">Seleziona alcuni materiali per vedere la distribuzione</div>';
          return;
        }
@@ -2307,12 +2414,15 @@
        distributionResults.innerHTML = "";
        
        // Array per tenere traccia dei valori di ogni partecipante
-       const participantValues = new Array(participants).fill(0);
-       const participantItems = new Array(participants).fill().map(() => []);
+       let participantValues = new Array(participants).fill(0);
+       let participantItems = new Array(participants).fill().map(() => []);
        
        const distributionMode = document.getElementById('distribution-mode').value;
-       const esuberoItems = [];
-
+       let esuberoItems = [];
+       const signature=JSON.stringify([participants,distributionMode,activeItems.map(p=>[p.name,p.qty,p.price])]);
+       if(distributionCache?.signature===signature && Array.isArray(distributionCache.done) && distributionCache.done.length===participants && Array.isArray(distributionCache.participantItems)){
+         ({participantValues,participantItems,esuberoItems}=distributionCache);
+       } else {
        if (distributionMode === 'random') {
          // Modalità casuale: assegna ogni singola unità a un partecipante estratto a sorte.
          activeItems.forEach(item => {
@@ -2346,6 +2456,8 @@
          });
        }
        
+       distributionCache={signature,participantValues,participantItems,esuberoItems,done:Array(participants).fill(false)};persistDelivery();
+       }
        // Visualizzazione unificata (nuovo sistema)
        if (unifiedView) {
          // Mostra messaggio informativo se c'è esubero
@@ -2376,6 +2488,7 @@
            title.className = "participant-title";
            title.textContent = `Partecipante ${i + 1}`;
            participantDiv.appendChild(title);
+           addDeliveryCheck(participantDiv,i);
            
            // Raggruppa tutti gli oggetti (base + esubero) per nome, distinguendo base e esubero
            const groupedItems = {};
@@ -2426,6 +2539,8 @@
                itemCost.className = getCurrencyClass(cost);
                itemCost.textContent = formatCurrency(cost);
                
+               itemName.classList.add('sprite-item-name');
+               itemName.prepend(createMaterialSprite(products.find(p=>p.name===item.name)));
                itemDiv.appendChild(itemName);
                itemDiv.appendChild(itemCost);
                participantDiv.appendChild(itemDiv);
@@ -2522,7 +2637,9 @@
            itemCost.className = getCurrencyClass(cost);
            itemCost.textContent = formatCurrency(cost);
            
-           itemDiv.appendChild(itemName);
+           itemName.classList.add('sprite-item-name');
+               itemName.prepend(createMaterialSprite(products.find(p=>p.name===item.name)));
+               itemDiv.appendChild(itemName);
            itemDiv.appendChild(itemCost);
            baseDistributionDiv.appendChild(itemDiv);
          });
@@ -2538,6 +2655,7 @@
            title.className = "participant-title";
            title.textContent = `Partecipante ${i + 1}`;
            participantDiv.appendChild(title);
+           addDeliveryCheck(participantDiv,i);
            
            // Mostra solo gli oggetti dell'esubero per questo partecipante
            const esuberoItemsForParticipant = participantItems[i].filter(item => item.isEsubero);
@@ -2572,6 +2690,8 @@
                itemCost.className = getCurrencyClass(cost);
                itemCost.textContent = formatCurrency(cost);
                
+               itemName.classList.add('sprite-item-name');
+               itemName.prepend(createMaterialSprite(products.find(p=>p.name===item.name)));
                itemDiv.appendChild(itemName);
                itemDiv.appendChild(itemCost);
                participantDiv.appendChild(itemDiv);
@@ -2597,6 +2717,7 @@
            distributionResults.appendChild(participantDiv);
          }
        }
+       refreshDeliveryVisibility();
      }
 
          // Funzione per ricaricare i dati manualmente
