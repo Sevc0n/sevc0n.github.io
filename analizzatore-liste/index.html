@@ -316,9 +316,9 @@
         padding: 30px 20px;
       }
     }
-  </style>
-</head>
-<body>
+  </style><link rel="stylesheet" href="../assets/tool-redesign.css">
+<style id="sevcon-redesign">.suite-home{position:fixed;z-index:1001;top:12px;left:14px;padding:9px 13px;border:1px solid var(--line,#ffffff25);border-radius:9px;background:#101a20ef;color:var(--accent,#83c9c0);text-decoration:none;font:700 .82rem system-ui;backdrop-filter:blur(10px)}.suite-home:hover{border-color:var(--accent,#83c9c0)}@media(max-width:600px){.suite-home{top:7px;left:8px;padding:8px 10px}}:root{color-scheme:dark;--line:#72c6dc33;--text:#e8f0f3;--muted:#9eb0ba}body{background:radial-gradient(ellipse at 80% 0,#16404a66,transparent 34rem),#0d151d;color:var(--text);font-family:Inter,system-ui,sans-serif;padding:60px 18px 28px}.container{max-width:1180px;margin:auto;background:#111d27;border:1px solid var(--line);border-radius:17px;box-shadow:0 22px 55px #0006;overflow:hidden}header{position:relative;text-align:left;padding:28px 32px;background:linear-gradient(120deg,#172b38,#14232d);border-bottom:1px solid var(--line)}h1{font-size:clamp(1.5rem,3vw,2.2rem);color:#d5f2f6}.subtitle{color:var(--muted)}main{padding:24px}.card{background:transparent;border:0;box-shadow:none;padding:0;margin:0}.card h2{color:#9cdeea;border-bottom:1px solid var(--line)}.upload-section{background:#0c171f;border:1px dashed #72c6dc66;border-radius:13px;padding:20px}.drop-zone{min-height:150px;display:grid;place-content:center;border:1px dashed #72c6dc77;border-radius:10px;background:#142832;cursor:pointer}.drop-zone:hover,.drop-zone.dragover{background:#1a3943}.image-preview img{max-width:100%;max-height:360px;object-fit:contain}.status-box{margin:14px 0;background:#172a35;border:1px solid var(--line);border-radius:9px;padding:12px}.card>.section{display:none}.card>.section.visible{display:flex;flex-direction:column;gap:10px;min-width:0}.text-area{width:100%;min-height:250px;resize:vertical;padding:14px;background:#09131a;color:#e5f0f2;border:1px solid #4e7480;border-radius:9px;font:.9rem/1.5 ui-monospace,monospace}.btn{background:#217f91;color:white;border:1px solid #3ca7b7;border-radius:8px;padding:11px 15px;font-weight:700}.btn-secondary{background:#1b2c38;border-color:#46616c;color:#d4e6e9}.btn-group{display:flex;gap:9px;flex-wrap:wrap}.contacts-section{background:#0b141b;border-top:1px solid var(--line);padding:20px}@media(min-width:850px){.card{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card h2,.upload-section,.status-box{grid-column:1/-1}}@media(max-width:650px){body{padding:54px 0 0}header{padding:24px 18px}main{padding:16px}.text-area{min-height:200px}.btn-group .btn{flex:1}}</style></head>
+<body data-tool="liste">
   <div class="container">
     <header>
       <h1><img src="../logo.png" alt="Abaco Logo" class="logo" onerror="this.style.display='none';" style="width: 40px; height: 40px; margin-right: 15px; vertical-align: middle;">Analizzatore Liste Materiali</h1>
@@ -379,7 +379,7 @@
       </div>
       <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.9rem; color: #a0aec0;">
         <img src="../logo.png" alt="Sevcon Logo" style="width: 16px; height: 16px; border-radius: 3px;" onerror="this.style.display='none';">
-        © 2025 Sevcon by piccionenberg - Creato con ❤️ e per noia
+        © 2026 Sevcon by piccionenberg - Creato con ❤️ e per noia
       </div>
     </div>
   </div>
@@ -390,6 +390,7 @@
   <script>
     let currentImageFile = null;
     let extractedMaterials = [];
+    let ocrRequestId = 0;
 
     function handleDragOver(event) {
       event.preventDefault();
@@ -422,6 +423,19 @@
     }
 
     function processImageFile(file) {
+      const statusDiv = document.getElementById('ocr-status');
+      if (!file || !file.type.startsWith('image/')) {
+        statusDiv.style.display = 'block';
+        statusDiv.className = 'status-box error';
+        statusDiv.textContent = 'Seleziona un file immagine valido.';
+        return;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        statusDiv.style.display = 'block';
+        statusDiv.className = 'status-box error';
+        statusDiv.textContent = 'Immagine troppo grande: il limite è 20 MB.';
+        return;
+      }
       currentImageFile = file;
       
       // Mostra preview
@@ -443,6 +457,7 @@
     }
 
     async function performOCR(imageDataUrl) {
+      const requestId = ++ocrRequestId;
       const statusDiv = document.getElementById('ocr-status');
       const extractedSection = document.getElementById('extracted-text-section');
       
@@ -453,22 +468,24 @@
       try {
         const { data: { text } } = await Tesseract.recognize(imageDataUrl, 'ita+eng', {
           logger: m => {
-            if (m.status === 'recognizing text') {
+            if (requestId === ocrRequestId && m.status === 'recognizing text') {
               const progress = Math.round(m.progress * 100);
               statusDiv.innerHTML = `<p>⏳ Analisi in corso... ${progress}%</p>`;
             }
           }
         });
         
+        if (requestId !== ocrRequestId) return;
         statusDiv.className = 'status-box success';
         statusDiv.innerHTML = '<p>✅ Testo estratto con successo!</p>';
         document.getElementById('extracted-text').value = text;
         extractedSection.classList.add('visible');
         
         setTimeout(() => {
-          statusDiv.style.display = 'none';
+          if (requestId === ocrRequestId) statusDiv.style.display = 'none';
         }, 3000);
       } catch (error) {
+        if (requestId !== ocrRequestId) return;
         console.error('Errore OCR:', error);
         statusDiv.className = 'status-box error';
         statusDiv.innerHTML = '<p>❌ Errore durante l\'analisi. Riprova con un\'immagine più chiara.</p>';
@@ -491,84 +508,59 @@
     }
 
     function parseAndUnifyMaterials(text) {
-      const lines = text.split('\n').filter(line => line.trim());
+      const lines = text.split(/\r?\n/).filter(line => line.trim());
       const materialsMap = new Map();
-      
-      // Pattern per riconoscere: "Nome Materiale: xQuantità" o "xQuantità Nome Materiale" o "Nome Materiale xQuantità"
       const patterns = [
-        /(\d+)\s*x\s*([^|:]+?)(?:\s*\|\s*[^|]+)?$/i,  // "25x Dark Oak Fence Gate"
-        /([^|:]+?):\s*x\s*(\d+)/i,  // "Dark Oak Fence Gate: x25"
-        /([^|:]+?)\s+x\s*(\d+)/i,  // "Dark Oak Fence Gate x25"
-        /x\s*(\d+)\s+([^|:]+?)(?:\s*\|\s*[^|]+)?$/i,  // "x25 Dark Oak Fence Gate"
+        /^(\d+)\s*x\s*([^|]+?)(?:\s*\|\s*[^|]+)?$/i,
+        /^(.+?)\s*:\s*x\s*(\d+)(?:\s*\|\s*[^|]+)?$/i,
+        /^(.+?)\s+x\s*(\d+)(?:\s*\|\s*[^|]+)?$/i,
+        /^x\s*(\d+)\s+([^|]+?)(?:\s*\|\s*[^|]+)?$/i
       ];
-      
+
       lines.forEach(line => {
-        let matched = false;
-        
-        for (const pattern of patterns) {
-          const match = line.match(pattern);
-          if (match) {
-            let qty, name;
-            
-            if (pattern === patterns[1]) {
-              // Pattern "Nome: xQuantità"
-              name = match[1].trim();
-              qty = parseInt(match[2]);
+        const cleanLine = line.trim();
+        let name = '';
+        let qty = 0;
+        let match = cleanLine.match(patterns[0]);
+        if (match) {
+          qty = Number.parseInt(match[1], 10);
+          name = match[2];
+        } else if ((match = cleanLine.match(patterns[1]))) {
+          name = match[1];
+          qty = Number.parseInt(match[2], 10);
+        } else if ((match = cleanLine.match(patterns[2]))) {
+          name = match[1];
+          qty = Number.parseInt(match[2], 10);
+        } else if ((match = cleanLine.match(patterns[3]))) {
+          qty = Number.parseInt(match[1], 10);
+          name = match[2];
+        } else {
+          const simple = cleanLine.match(/^(\d+)\s*[xX]\s*([\p{L}\p{N}][\p{L}\p{N}\s_'’().-]*)$/u) ||
+            cleanLine.match(/^([\p{L}\p{N}][\p{L}\p{N}\s_'’().-]*)\s*[xX]\s*(\d+)$/u);
+          if (simple) {
+            if (/^\d+$/.test(simple[1])) {
+              qty = Number.parseInt(simple[1], 10);
+              name = simple[2];
             } else {
-              // Altri pattern: quantità prima o dopo
-              qty = parseInt(match[1]);
-              name = match[2].trim();
-            }
-            
-            // Pulisci il nome da caratteri extra
-            name = name.replace(/[|:]/g, '').trim();
-            
-            if (name && qty > 0) {
-              const currentQty = materialsMap.get(name) || 0;
-              materialsMap.set(name, currentQty + qty);
-              matched = true;
-              break;
+              name = simple[1];
+              qty = Number.parseInt(simple[2], 10);
             }
           }
         }
-        
-        // Se nessun pattern ha funzionato, prova a estrarre manualmente
-        if (!matched) {
-          // Cerca pattern più semplici: numero seguito da nome o viceversa
-          const simpleMatch = line.match(/(\d+)\s*[xX]\s*([A-Za-z\s]+)/i) || 
-                              line.match(/([A-Za-z\s]+)\s*[xX]\s*(\d+)/i);
-          
-          if (simpleMatch) {
-            let qty, name;
-            if (simpleMatch[1].match(/\d+/)) {
-              qty = parseInt(simpleMatch[1]);
-              name = simpleMatch[2].trim();
-            } else {
-              name = simpleMatch[1].trim();
-              qty = parseInt(simpleMatch[2]);
-            }
-            
-            if (name && qty > 0) {
-              const currentQty = materialsMap.get(name) || 0;
-              materialsMap.set(name, currentQty + qty);
-            }
-          }
-        }
+        name = name.split('|')[0].replace(/[|:]/g, '').trim().replace(/\s+/g, ' ');
+        if (!name || !Number.isSafeInteger(qty) || qty <= 0) return;
+        const key = name.toLocaleLowerCase('it');
+        const existing = materialsMap.get(key);
+        if (existing) existing.qty += qty;
+        else materialsMap.set(key, { name: name, qty: qty });
       });
-      
-      // Converti la mappa in lista unificata
-      const unifiedList = [];
-      materialsMap.forEach((qty, name) => {
-        unifiedList.push(`${qty}x ${name}`);
-      });
-      
-      // Salva per eventuale uso futuro
-      extractedMaterials = Array.from(materialsMap.entries()).map(([name, qty]) => ({ name, qty }));
-      
-      return unifiedList.join('\n') || 'Nessun materiale trovato. Controlla il formato del testo estratto.';
+      extractedMaterials = Array.from(materialsMap.values());
+      return extractedMaterials.length
+        ? extractedMaterials.map(item => item.qty + 'x ' + item.name).join('\n')
+        : 'Nessun materiale trovato. Controlla il formato del testo estratto.';
     }
 
-    function copyUnifiedList() {
+        function copyUnifiedList() {
       const textarea = document.getElementById('unified-list');
       textarea.select();
       document.execCommand('copy');

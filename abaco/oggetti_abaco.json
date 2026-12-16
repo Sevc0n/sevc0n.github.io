@@ -1,35 +1,35 @@
 [
   {
     "name": "Stagno grezzo",
-    "price": 12,
+    "price": 10,
     "category": "Cristalli",
     "subcategory": "Metalli",
     "tier": "Novizio"
   },
   {
     "name": "Rame grezzo",
-    "price": 25,
+    "price": 20,
     "category": "Cristalli",
     "subcategory": "Metalli",
     "tier": "Avanzato"
   },
   {
     "name": "Ferro grezzo",
-    "price": 34,
+    "price": 30,
     "category": "Cristalli",
     "subcategory": "Metalli",
     "tier": "Esperto"
   },
   {
     "name": "Oro grezzo",
-    "price": 55,
+    "price": 40,
     "category": "Cristalli",
     "subcategory": "Metalli",
     "tier": "Custode"
   },
   {
     "name": "Diamante grezzo",
-    "price": 100,
+    "price": 60,
     "category": "Cristalli",
     "subcategory": "Metalli",
     "tier": "Maestro"
@@ -43,14 +43,14 @@
   },
   {
     "name": "Frammento di netherite",
-    "price": 250,
+    "price": 80,
     "category": "Cristalli",
     "subcategory": "Metalli",
     "tier": "Gran Maestro"
   },
   {
     "name": "Smeraldo grezzo",
-    "price": 60,
+    "price": 100,
     "category": "Cristalli",
     "subcategory": "Metalli",
     "tier": "Gran Maestro"
